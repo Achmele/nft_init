@@ -1,0 +1,76 @@
+---
+# Base nftables (deny in / allow out) + scripts de pilotage allow/delete/list.
+# NB : les tâches tournent en root (become au niveau du play).
+
+- name: Installer nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Créer /etc/nftables.d
+  ansible.builtin.file:
+    path: /etc/nftables.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Doit exister AVANT la base (elle l'inclut) et ne jamais être écrasé ensuite,
+# sinon on perdrait les ports ouverts via allow.sh.
+- name: Initialiser le fichier des ports ouverts (vide) s'il n'existe pas
+  ansible.builtin.copy:
+    dest: /etc/nftables.d/ports.nft
+    content: |
+      #!/usr/sbin/nft -f
+      # Ports ouverts — géré par allow.sh / delete.sh. NE PAS éditer à la main.
+      flush set inet filter allowed_tcp
+      flush set inet filter allowed_udp
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+
+- name: Déployer la base nftables (/etc/nftables.conf)
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0755"
+    validate: "nft -c -f %s"     # refuse une base syntaxiquement invalide
+  register: nft_conf
+
+- name: Déployer les fonctions communes des scripts
+  ansible.builtin.copy:
+    src: nft-allow-common.sh
+    dest: /usr/local/lib/nft-allow-common.sh
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Déployer allow.sh / delete.sh / list.sh
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - allow.sh
+    - delete.sh
+    - list.sh
+
+- name: Activer nftables au boot (et le démarrer)
+  ansible.builtin.systemd:
+    name: nftables
+    enabled: true
+    state: started
+
+# Applique la nouvelle base si elle a changé (le start ci-dessus ne recharge
+# pas un service déjà actif). Recharge base + ports.nft de façon atomique.
+- name: Appliquer la base si elle a changé
+  ansible.builtin.command: nft -f /etc/nftables.conf
+  when: nft_conf.changed
+  changed_when: true

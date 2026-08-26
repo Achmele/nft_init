@@ -1,0 +1,18 @@
+---
+# nft_init — pose la base nftables d'un serveur fraîchement installé
+# (refuse l'entrant / autorise le sortant + SSH), et installe les outils
+# allow.sh / delete.sh / list.sh pour ouvrir/fermer des ports façon « mini-ufw ».
+#
+# Usage :
+#   ansible-playbook -i <inventaire> deploy.yml
+#   ansible-playbook -i <inventaire> deploy.yml -e ssh_port=2222
+#
+#  ANTI-LOCKOUT : `ssh_port` (défaut 22) doit être le port SSH sur lequel tu
+#    es réellement connecté, sinon l'activation du pare-feu te coupe l'accès.
+
+- name: Base nftables + pilotage (mini-ufw)
+  hosts: all
+  become: true
+  roles:
+    - role: nftables
+      tags: nftables

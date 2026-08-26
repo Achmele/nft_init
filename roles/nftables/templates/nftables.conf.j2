@@ -1,0 +1,41 @@
+#!/usr/sbin/nft -f
+# Base nftables — projet nft_init. Politique : REFUSE l'entrant, AUTORISE le
+# sortant. Les ports applicatifs s'ouvrent/ferment avec allow.sh / delete.sh.
+flush ruleset
+
+table inet filter {
+    # Ports ouverts via allow.sh — le contenu PERSISTANT vit dans
+    # /etc/nftables.d/ports.nft (inclus en bas), régénéré par les scripts.
+    set allowed_tcp { type inet_service; flags interval; }
+    set allowed_udp { type inet_service; flags interval; }
+
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        iif "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # ICMP / ICMPv6 (ping + découverte de voisins IPv6)
+        ip protocol icmp accept
+        ip6 nexthdr ipv6-icmp accept
+
+        # SSH — FIXE, anti-lockout (volontairement PAS géré par allow/delete)
+        tcp dport {{ ssh_port }} accept
+
+        # Ports ouverts dynamiquement
+        tcp dport @allowed_tcp accept
+        udp dport @allowed_udp accept
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}
+
+# Ports ouverts (persistance) — rechargés au boot avec la base.
+include "/etc/nftables.d/ports.nft"

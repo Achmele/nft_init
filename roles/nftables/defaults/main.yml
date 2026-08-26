@@ -1,0 +1,4 @@
+---
+# Port SSH PRÉ-autorisé dans la base (règle fixe, anti-lockout).
+
+ssh_port: 22
