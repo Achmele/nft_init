@@ -82,6 +82,38 @@
     - cf-unlock.sh
     - update-cloudflare-ips.sh
 
+# Le service nftables fait `nft flush ruleset` à l'arrêt (ExecStop), ce qui
+# détruit TOUTES les tables — y compris `table ip crowdsec` du bouncer. Un
+# `systemctl restart nftables` casserait donc les bans CrowdSec. On remplace
+# l'ExecStop pour ne supprimer QUE notre propre table.
+- name: Créer le répertoire de drop-in systemd pour nftables
+  ansible.builtin.file:
+    path: /etc/systemd/system/nftables.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Neutraliser le flush ruleset à l'arrêt de nftables (préserve les autres tables)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/nftables.service.d/override.conf
+    content: |
+      # Généré par Ansible (nft_init). NE PAS éditer.
+      # ExecStop d'origine = `nft flush ruleset` -> détruit toutes les tables.
+      # On ne supprime que notre table ; le `-` ignore l'erreur si absente.
+      [Service]
+      ExecStop=
+      ExecStop=-/usr/sbin/nft delete table inet filter
+    owner: root
+    group: root
+    mode: "0644"
+  register: nft_override
+
+- name: Recharger systemd si l'override a changé
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: nft_override.changed
+
 - name: Activer nftables au boot (et le démarrer)
   ansible.builtin.systemd:
     name: nftables

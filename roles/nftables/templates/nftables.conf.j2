@@ -1,7 +1,15 @@
 #!/usr/sbin/nft -f
 # Base nftables — projet nft_init. Politique : REFUSE l'entrant, AUTORISE le
 # sortant. Les ports applicatifs s'ouvrent/ferment avec allow.sh / deny.sh.
-flush ruleset
+#
+# On ne fait PAS `flush ruleset` : cela détruirait les tables gérées par
+# d'AUTRES outils sur la même machine — notamment `table ip crowdsec` du
+# bouncer CrowdSec, dont les bans sauteraient à chaque rechargement de cette
+# base. On réinitialise donc UNIQUEMENT notre propre table `inet filter` :
+# on la déclare (créée si absente, pour que le delete ne rate jamais), on la
+# supprime, puis on la reconstruit. Toute autre table reste intacte.
+table inet filter
+delete table inet filter
 
 table inet filter {
     # Ports ouverts via allow.sh — le contenu PERSISTANT vit dans
