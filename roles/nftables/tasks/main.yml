@@ -1,10 +1,12 @@
 ---
-# Base nftables (deny in / allow out) + scripts de pilotage allow/delete/list.
+# Base nftables (deny in / allow out) + scripts de pilotage allow/deny/list.
 # NB : les tâches tournent en root (become au niveau du play).
 
-- name: Installer nftables
+- name: Installer nftables et curl (curl requis pour le fetch des IP Cloudflare)
   ansible.builtin.apt:
-    name: nftables
+    name:
+      - nftables
+      - curl
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -24,9 +26,24 @@
     dest: /etc/nftables.d/ports.nft
     content: |
       #!/usr/sbin/nft -f
-      # Ports ouverts — géré par allow.sh / delete.sh. NE PAS éditer à la main.
+      # Ports ouverts — géré par allow.sh / deny.sh. NE PAS éditer à la main.
       flush set inet filter allowed_tcp
       flush set inet filter allowed_udp
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+
+# Idem pour Cloudflare : doit exister AVANT la base (elle l'inclut), jamais écrasé.
+- name: Initialiser le fichier Cloudflare (vide) s'il n'existe pas
+  ansible.builtin.copy:
+    dest: /etc/nftables.d/cf.nft
+    content: |
+      #!/usr/sbin/nft -f
+      # Cloudflare — géré par cf-lock.sh / update-cloudflare-ips.sh. NE PAS éditer.
+      flush set inet filter cf_ports
+      flush set inet filter cf_v4
+      flush set inet filter cf_v6
     owner: root
     group: root
     mode: "0644"
@@ -50,7 +67,7 @@
     group: root
     mode: "0644"
 
-- name: Déployer allow.sh / delete.sh / list.sh
+- name: Déployer les scripts de pilotage
   ansible.builtin.copy:
     src: "{{ item }}"
     dest: "/usr/local/bin/{{ item }}"
@@ -59,8 +76,11 @@
     mode: "0755"
   loop:
     - allow.sh
-    - delete.sh
+    - deny.sh
     - list.sh
+    - cf-lock.sh
+    - cf-unlock.sh
+    - update-cloudflare-ips.sh
 
 - name: Activer nftables au boot (et le démarrer)
   ansible.builtin.systemd:

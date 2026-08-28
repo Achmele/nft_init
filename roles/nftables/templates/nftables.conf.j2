@@ -1,6 +1,6 @@
 #!/usr/sbin/nft -f
 # Base nftables — projet nft_init. Politique : REFUSE l'entrant, AUTORISE le
-# sortant. Les ports applicatifs s'ouvrent/ferment avec allow.sh / delete.sh.
+# sortant. Les ports applicatifs s'ouvrent/ferment avec allow.sh / deny.sh.
 flush ruleset
 
 table inet filter {
@@ -8,6 +8,12 @@ table inet filter {
     # /etc/nftables.d/ports.nft (inclus en bas), régénéré par les scripts.
     set allowed_tcp { type inet_service; flags interval; }
     set allowed_udp { type inet_service; flags interval; }
+
+    # Cloudflare (dormant tant que cf_ports est vide) — géré par cf-lock.sh :
+    #   cf_ports = ports acceptés UNIQUEMENT depuis les IP Cloudflare (cf_v4/cf_v6)
+    set cf_ports { type inet_service; flags interval; }
+    set cf_v4    { type ipv4_addr;   flags interval; }
+    set cf_v6    { type ipv6_addr;   flags interval; }
 
     chain input {
         type filter hook input priority 0; policy drop;
@@ -20,10 +26,16 @@ table inet filter {
         ip protocol icmp accept
         ip6 nexthdr ipv6-icmp accept
 
-        # SSH — FIXE, anti-lockout (volontairement PAS géré par allow/delete)
+        # SSH — FIXE, anti-lockout (volontairement PAS géré par allow/deny)
         tcp dport {{ ssh_port }} accept
 
-        # Ports ouverts dynamiquement
+        # Cloudflare-only : ces ports ne sont acceptés QUE depuis les IP CF.
+        # Le drop est AVANT @allowed_tcp -> la restriction prime (fail-safe).
+        tcp dport @cf_ports ip  saddr @cf_v4 accept
+        tcp dport @cf_ports ip6 saddr @cf_v6 accept
+        tcp dport @cf_ports drop
+
+        # Ports ouverts à tous (allow.sh)
         tcp dport @allowed_tcp accept
         udp dport @allowed_udp accept
     }
@@ -37,5 +49,6 @@ table inet filter {
     }
 }
 
-# Ports ouverts (persistance) — rechargés au boot avec la base.
-include "/etc/nftables.d/ports.nft"
+# Includes persistants — rechargés au boot avec la base.
+include "/etc/nftables.d/ports.nft"    # ports ouverts à tous (allow.sh)
+include "/etc/nftables.d/cf.nft"       # ports Cloudflare-only + plages d'IP (cf-lock.sh)

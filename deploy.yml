@@ -1,7 +1,7 @@
 ---
 # nft_init — pose la base nftables d'un serveur fraîchement installé
 # (refuse l'entrant / autorise le sortant + SSH), et installe les outils
-# allow.sh / delete.sh / list.sh pour ouvrir/fermer des ports façon « mini-ufw ».
+# allow.sh / deny.sh / list.sh pour ouvrir/fermer des ports façon « mini-ufw ».
 #
 # Usage :
 #   ansible-playbook -i <inventaire> deploy.yml

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ferme un port entrant.  Usage : delete.sh <port> [tcp|udp]   (tcp par défaut)
+# Ferme un port ouvert à tous.  Usage : deny.sh <port> [tcp|udp]   (tcp par défaut)
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
 . /usr/local/lib/nft-allow-common.sh

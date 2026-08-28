@@ -7,11 +7,12 @@ set -euo pipefail
 
 _need_base
 
-tcp="$(_ports_of tcp)"; udp="$(_ports_of udp)"
-echo "Ports ouverts (gérés par allow.sh) :"
+tcp="$(_ports_of tcp)"; udp="$(_ports_of udp)"; cf="$(_elements_of cf_ports)"
+echo "Ports ouverts à tous (allow.sh) :"
 echo "  TCP : ${tcp:-(aucun)}"
 echo "  UDP : ${udp:-(aucun)}"
-echo "  SSH : fixe dans la base (anti-lockout)"
+echo "Ports Cloudflare-only (cf-lock.sh) : ${cf:-(aucun)}"
+echo "SSH : fixe dans la base (anti-lockout)"
 
 if [ "${1:-}" = "--all" ]; then
     echo

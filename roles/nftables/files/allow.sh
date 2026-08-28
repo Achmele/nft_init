@@ -7,6 +7,11 @@ set -euo pipefail
 _need_base
 _parse_port_proto "${1:-}" "${2:-tcp}"
 
+# Garde : ne pas ouvrir à tous un port protégé par Cloudflare (exposerait l'origine).
+if [ "$PROTO" = tcp ] && _in_set cf_ports "$PORT"; then
+    _die "$PORT est en Cloudflare-only. Pour l'ouvrir à tous : cf-unlock.sh $PORT  d'abord."
+fi
+
 if _present "$PROTO" "$PORT"; then
     echo "→ $PORT/$PROTO est déjà ouvert."
     exit 0
