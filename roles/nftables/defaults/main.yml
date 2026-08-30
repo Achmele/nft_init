@@ -2,3 +2,21 @@
 # Port SSH PRÉ-autorisé dans la base (règle fixe, anti-lockout).
 
 ssh_port: 22
+
+# --------------------------------------------------------------------------
+# Journalisation des scans de ports
+# --------------------------------------------------------------------------
+# Un paquet qui atteint la fin de la chaîne input n'a été accepté par AUCUNE
+# règle : il vise donc un port fermé. Le logger (juste avant la policy drop)
+# donne à CrowdSec la matière pour repérer un scanneur — une IP qui sonde
+# plusieurs ports fermés — et le bannir AVANT qu'il ne s'attaque aux ports
+# ouverts (SSH/HTTP). Côté Suffrey : « suffrey portscan on ».
+nft_scan_log: true
+# Débit maximal de lignes de log (protège le journal : un scan tape vite,
+# quelques paquets/s suffisent à caractériser le sondage ; le reste est du
+# bruit). limit rate = plafond GLOBAL de la règle, pas par IP.
+nft_scan_log_rate: "10/second"
+nft_scan_log_burst: 20
+# Préfixe repris tel quel par le module portscan de Suffrey — le changer ici
+# oblige à l'ajuster là-bas (détection de la règle dans le status).
+nft_scan_log_prefix: "suffrey-scan-drop: "

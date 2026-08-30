@@ -46,6 +46,16 @@ table inet filter {
         # Ports ouverts à tous (allow.sh)
         tcp dport @allowed_tcp accept
         udp dport @allowed_udp accept
+{% if nft_scan_log %}
+
+        # Scan de ports : ce qui arrive ici n'a été accepté par aucune règle
+        # -> port fermé. On logge la NOUVELLE tentative TCP (rate-limité) pour
+        # que CrowdSec repère le scanneur et le bannisse. `log` est NON terminal
+        # (pas d'accept) : le paquet tombe ensuite sur la policy drop. Quand le
+        # débit dépasse le plafond, la règle cesse simplement de matcher (paquet
+        # non loggé mais toujours droppé) — le journal ne déborde jamais.
+        meta l4proto tcp ct state new limit rate {{ nft_scan_log_rate }} burst {{ nft_scan_log_burst }} packets log prefix "{{ nft_scan_log_prefix }}" level info
+{% endif %}
     }
 
     chain forward {
