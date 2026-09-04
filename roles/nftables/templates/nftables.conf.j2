@@ -46,6 +46,15 @@ table inet filter {
         # Ports ouverts à tous (allow.sh)
         tcp dport @allowed_tcp accept
         udp dport @allowed_udp accept
+{% if nft_honeypot_enabled and nft_honeypot_ports %}
+
+        # Ports leurres (honeypot) : aucun service légitime ici. Toute NOUVELLE
+        # connexion est loguée SANS rate-limit (chaque contact compte, même
+        # isolé) puis droppée -> le scénario CrowdSec « suffrey/honeypot » bannit
+        # l'IP au 1er contact. Placé AVANT le scan-drop pour ne pas dépendre de
+        # son plafond de débit. `drop` termine ici (pas de double-log).
+        tcp dport { {{ nft_honeypot_ports | join(', ') }} } ct state new log prefix "suffrey-honeypot: " level info drop
+{% endif %}
 {% if nft_scan_log %}
 
         # Scan de ports : ce qui arrive ici n'a été accepté par aucune règle

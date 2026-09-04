@@ -20,3 +20,14 @@ nft_scan_log_burst: 20
 # Préfixe repris tel quel par le module portscan de Suffrey — le changer ici
 # oblige à l'ajuster là-bas (détection de la règle dans le status).
 nft_scan_log_prefix: "suffrey-scan-drop: "
+
+# --------------------------------------------------------------------------
+# Ports leurres (honeypot)
+# --------------------------------------------------------------------------
+# Ces ports n'ont AUCUN service légitime : toute connexion nouvelle y est loguée
+# (SANS rate-limit, contrairement au scan-drop -> chaque contact compte, même
+# isolé) puis droppée. Le scénario CrowdSec « suffrey/honeypot » bannit alors
+# l'IP au 1er contact. IMPORTANT : cette liste DOIT correspondre à
+# crowdsec_honeypot_ports côté Suffrey (le scénario filtre sur ces mêmes ports).
+nft_honeypot_enabled: true
+nft_honeypot_ports: [23, 2323, 3389, 1433]
