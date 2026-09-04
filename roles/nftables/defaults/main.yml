@@ -30,4 +30,4 @@ nft_scan_log_prefix: "suffrey-scan-drop: "
 # l'IP au 1er contact. IMPORTANT : cette liste DOIT correspondre à
 # crowdsec_honeypot_ports côté Suffrey (le scénario filtre sur ces mêmes ports).
 nft_honeypot_enabled: true
-nft_honeypot_ports: [23, 2323, 3389, 1433]
+nft_honeypot_ports: [21, 23, 1433, 2323, 3389]
