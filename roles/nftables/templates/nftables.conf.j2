@@ -73,6 +73,23 @@ table inet filter {
 
     chain output {
         type filter hook output priority 0; policy accept;
+{% if nft_egress_log and nft_egress_suspect_ports %}
+
+        # Egress « meme » : sortant vers un port par défaut de C2 / reverse shell
+        # (Metasploit 4444, 1337, Tor 9001…). Aucun service légitime n'y va. On
+        # LOGGE la nouvelle connexion (le module « sf audit », groupe network, la
+        # remonte) ; DROP seulement si nft_egress_drop. Heuristique (l'attaquant
+        # PEUT changer de port) mais souvent laissé par défaut.
+        tcp dport { {{ nft_egress_suspect_ports | join(', ') }} } ct state new log prefix "suffrey-egress-suspect: " level info{% if nft_egress_drop %} drop{% endif %}
+
+{% endif %}
+{% if nft_egress_web_log and nft_egress_web_user %}
+        # Egress du compte web (opt-in) : nginx/php-fpm qui ouvre une connexion
+        # TCP vers une IP EXTERNE = signal fort (reverse shell / exfiltration).
+        # On exclut les destinations privées/locales (BDD, réseau interne).
+        meta skuid {{ nft_egress_web_user }} meta l4proto tcp ip daddr != { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 169.254.0.0/16 } ct state new log prefix "suffrey-egress-web: " level info{% if nft_egress_drop %} drop{% endif %}
+
+{% endif %}
     }
 }
 

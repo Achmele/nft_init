@@ -31,3 +31,20 @@ nft_scan_log_prefix: "suffrey-scan-drop: "
 # crowdsec_honeypot_ports côté Suffrey (le scénario filtre sur ces mêmes ports).
 nft_honeypot_enabled: true
 nft_honeypot_ports: [21, 23, 1433, 2323, 3389]
+
+# --------------------------------------------------------------------------
+# Egress : observation du trafic SORTANT (chaîne output, policy accept)
+# --------------------------------------------------------------------------
+# On ne bloque pas le sortant (policy accept) : on OBSERVE. Les logs kernel
+# « suffrey-egress-* » sont remontés par le module « sf audit » (groupe network).
+# Coeur : sortant vers un port « meme » de C2/reverse shell (jamais légitime).
+nft_egress_log: true
+nft_egress_suspect_ports: [1337, 4444, 5555, 6666, 6667, 9001, 12345, 31337]
+# DROP en plus du log (couper le reverse shell) : off par défaut (bloquer du
+# sortant est plus risqué ; on préfère alerter).
+nft_egress_drop: false
+# Opt-in : loguer le sortant TCP d'un compte de service (web) vers l'EXTÉRIEUR
+# (reverse shell / exfil). Bruyant si l'app appelle légitimement l'extérieur ->
+# à activer en connaissant le profil réseau. Nécessite un redéploiement nft_init.
+nft_egress_web_log: false
+nft_egress_web_user: "www-data"
