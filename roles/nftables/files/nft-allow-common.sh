@@ -10,8 +10,43 @@ NFT_TABLE="inet filter"
 PORTS_FILE="/etc/nftables.d/ports.nft"
 CF_FILE="/etc/nftables.d/cf.nft"
 CF_CRON="/etc/cron.d/cf-ips-update"
+BASELINE_DIR="/var/lib/nft-init"
+BASELINE_FILE="$BASELINE_DIR/inet-filter.sha256"
 
 _die() { echo "Erreur : $*" >&2; exit 1; }
+
+# ---------------------------------------------------------------------------
+# Intégrité de NOTRE table (détection d'altération hors nft_init)
+# ---------------------------------------------------------------------------
+# `table inet filter` est la table PRIVÉE de nft_init : Docker travaille dans
+# `ip`/`ip6` (iptables-nft), CrowdSec dans sa propre table. Notre table ne
+# devrait donc changer QUE via nos scripts. On garde une empreinte de son état
+# vivant ; chaque script mutateur la rafraîchit (_baseline_save), et list.sh la
+# vérifie (_baseline_check). Une divergence = quelqu'un a modifié la table à la
+# main (`nft add rule/element …`) sans passer par nft_init -> alerte.
+# NB : `nft list table` n'affiche PAS les handles -> sortie déterministe ; un
+# reboot reconstruit la table à l'identique depuis les includes -> même hash.
+
+_baseline_hash() {   # empreinte de la table vivante (structure + éléments des sets)
+    nft list table $NFT_TABLE 2>/dev/null | sha256sum | awk '{print $1}'
+}
+
+_baseline_save() {   # (ré)établit la référence à partir de l'état vivant
+    local h; h="$(_baseline_hash)"
+    [ -n "$h" ] || return 0   # table absente : rien à figer
+    mkdir -p "$BASELINE_DIR" && chmod 0700 "$BASELINE_DIR" 2>/dev/null
+    printf '%s\n' "$h" > "$BASELINE_FILE" && chmod 0600 "$BASELINE_FILE" 2>/dev/null
+    return 0
+}
+
+# Renvoie : 0 = intègre, 1 = DIVERGENTE (altération), 2 = pas de référence (auto-amorcée)
+_baseline_check() {
+    local live saved
+    live="$(_baseline_hash)"
+    if [ ! -f "$BASELINE_FILE" ]; then _baseline_save; return 2; fi
+    saved="$(cat "$BASELINE_FILE" 2>/dev/null)"
+    [ "$live" = "$saved" ]
+}
 
 # Vérifie que la base nft_init est bien chargée (sinon les sets n'existent pas).
 _need_base() {

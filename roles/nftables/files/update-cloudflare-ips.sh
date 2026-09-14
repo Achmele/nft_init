@@ -22,4 +22,8 @@ CUR_PORTS="$(_elements_of cf_ports | tr ' ' ',')"
 _cf_render "$CUR_PORTS" "$V4_CSV" "$V6_CSV" | _atomic_write "$CF_FILE"
 nft -f "$CF_FILE"
 
+# Le cron hebdo change les plages cf_v4/cf_v6 -> réajuste la référence d'intégrité,
+# sinon list.sh signalerait une fausse divergence après chaque passage du cron.
+_baseline_save
+
 echo "IP Cloudflare mises à jour ($(printf '%s\n' "$V4" "$V6" | grep -c .) plages)."

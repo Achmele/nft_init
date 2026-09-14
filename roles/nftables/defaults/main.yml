@@ -4,6 +4,22 @@
 ssh_port: 22
 
 # --------------------------------------------------------------------------
+# Mode Docker
+# --------------------------------------------------------------------------
+# Par défaut la chaîne `forward` est en policy drop SANS règle : le trafic
+# routé (donc TOUT le réseau des conteneurs Docker) est bloqué. Sur un hôte
+# Docker, activer ce mode : le forward des interfaces bridge Docker (docker*,
+# br-*) est laissé passer, pour ne pas couper les conteneurs. Docker applique
+# ensuite SON propre filtrage (chaînes FORWARD / DOCKER-USER / isolation) ;
+# et un `drop` d'une autre table (ex. le bouncer CrowdSec s'il hooke forward)
+# reste prioritaire. Le forward NON-Docker, lui, reste bloqué (policy drop).
+# NB : pour que les BANS CrowdSec couvrent aussi le trafic ENTRANT vers les
+# conteneurs, il faut en plus que le firewall-bouncer filtre FORWARD/DOCKER-USER
+# (réglage côté Suffrey/bouncer) — ce toggle ne fait qu'éviter que nft_init
+# casse le réseau Docker.
+nft_docker_mode: false
+
+# --------------------------------------------------------------------------
 # Journalisation des scans de ports
 # --------------------------------------------------------------------------
 # Un paquet qui atteint la fin de la chaîne input n'a été accepté par AUCUNE

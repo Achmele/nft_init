@@ -49,6 +49,28 @@
     mode: "0644"
     force: false
 
+- name: Initialiser le fichier du mode Docker (selon nft_docker_mode) s'il n'existe pas
+  ansible.builtin.copy:
+    dest: /etc/nftables.d/docker.nft
+    # Doit exister AVANT la base (elle l'inclut) et n'est JAMAIS écrasé ensuite
+    # (force:false) : l'état vivant est piloté à chaud par dockered.sh, un
+    # redéploiement ne doit pas l'écraser. nft_docker_mode = état INITIAL seul.
+    content: |
+      #!/usr/sbin/nft -f
+      # Mode Docker — géré par dockered.sh. NE PAS éditer.
+      flush chain inet filter forward
+      {% if nft_docker_mode %}
+      add rule inet filter forward ct state established,related accept
+      add rule inet filter forward iifname "docker*" accept
+      add rule inet filter forward oifname "docker*" accept
+      add rule inet filter forward iifname "br-*" accept
+      add rule inet filter forward oifname "br-*" accept
+      {% endif %}
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+
 - name: Déployer la base nftables (/etc/nftables.conf)
   ansible.builtin.template:
     src: nftables.conf.j2
@@ -81,6 +103,7 @@
     - cf-lock.sh
     - cf-unlock.sh
     - update-cloudflare-ips.sh
+    - dockered.sh
 
 # Le service nftables fait `nft flush ruleset` à l'arrêt (ExecStop), ce qui
 # détruit TOUTES les tables — y compris `table ip crowdsec` du bouncer. Un
@@ -124,5 +147,13 @@
 # pas un service déjà actif). Recharge base + ports.nft de façon atomique.
 - name: Appliquer la base si elle a changé
   ansible.builtin.command: nft -f /etc/nftables.conf
+  when: nft_conf.changed
+  changed_when: true
+
+# La base rechargée = table inet filter reconstruite -> l'empreinte d'intégrité
+# (contrôlée par list.sh) doit repartir de ce nouvel état sain, sinon list.sh
+# signalerait une fausse divergence après chaque déploiement qui change la base.
+- name: Réétablir la référence d'intégrité (table inet filter)
+  ansible.builtin.command: bash -c '. /usr/local/lib/nft-allow-common.sh && _baseline_save'
   when: nft_conf.changed
   changed_when: true

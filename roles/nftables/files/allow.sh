@@ -19,4 +19,5 @@ fi
 
 nft add element $NFT_TABLE "$SET" "{ $PORT }"
 _persist
+_baseline_save   # la table a changé légitimement -> réajuste la référence d'intégrité
 echo "✓ Ouvert : $PORT/$PROTO"

@@ -28,3 +28,5 @@ if [ -z "$(_elements_of cf_ports)" ]; then
     _cf_remove_cron
     echo "Plus aucun port Cloudflare : cron retiré et plages d'IP CF vidées."
 fi
+
+_baseline_save   # la table a changé légitimement -> réajuste la référence d'intégrité

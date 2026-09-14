@@ -35,3 +35,5 @@ _persist_cf
 # 4) Cron hebdo de rafraîchissement des IP (posé une fois).
 _cf_install_cron
 echo "Cron de mise à jour des IP Cloudflare en place ($CF_CRON)."
+
+_baseline_save   # la table a changé légitimement -> réajuste la référence d'intégrité

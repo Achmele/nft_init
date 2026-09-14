@@ -69,6 +69,12 @@ table inet filter {
 
     chain forward {
         type filter hook forward priority 0; policy drop;
+        # MODE DOCKER : les règles qui laissent passer le forward des bridges
+        # Docker (docker*/br-*) sont injectées ici par l'include docker.nft
+        # ci-dessous, piloté à chaud par « dockered.sh on|off ». Vide (défaut) =
+        # forward bloqué par la policy drop -> sur un hôte Docker, activer avec
+        # « dockered.sh on ». Docker applique ensuite SON propre filtrage
+        # (FORWARD/DOCKER-USER) et le bouncer CrowdSec hooke aussi forward.
     }
 
     chain output {
@@ -96,3 +102,4 @@ table inet filter {
 # Includes persistants — rechargés au boot avec la base.
 include "/etc/nftables.d/ports.nft"    # ports ouverts à tous (allow.sh)
 include "/etc/nftables.d/cf.nft"       # ports Cloudflare-only + plages d'IP (cf-lock.sh)
+include "/etc/nftables.d/docker.nft"   # mode Docker : forward des bridges (dockered.sh)
