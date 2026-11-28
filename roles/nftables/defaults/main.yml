@@ -15,7 +15,7 @@ ssh_port: 22
 # reste prioritaire. Le forward NON-Docker, lui, reste bloqué (policy drop).
 # NB : pour que les BANS CrowdSec couvrent aussi le trafic ENTRANT vers les
 # conteneurs, il faut en plus que le firewall-bouncer filtre FORWARD/DOCKER-USER
-# (réglage côté Suffrey/bouncer) — ce toggle ne fait qu'éviter que nft_init
+# (réglage côté Oxydiane/bouncer) — ce toggle ne fait qu'éviter que nft_init
 # casse le réseau Docker.
 nft_docker_mode: false
 
@@ -26,25 +26,27 @@ nft_docker_mode: false
 # règle : il vise donc un port fermé. Le logger (juste avant la policy drop)
 # donne à CrowdSec la matière pour repérer un scanneur — une IP qui sonde
 # plusieurs ports fermés — et le bannir AVANT qu'il ne s'attaque aux ports
-# ouverts (SSH/HTTP). Côté Suffrey : « suffrey portscan on ».
+# ouverts (SSH/HTTP). Côté Oxydiane : « oxydiane portscan on ».
 nft_scan_log: true
 # Débit maximal de lignes de log (protège le journal : un scan tape vite,
 # quelques paquets/s suffisent à caractériser le sondage ; le reste est du
 # bruit). limit rate = plafond GLOBAL de la règle, pas par IP.
 nft_scan_log_rate: "10/second"
 nft_scan_log_burst: 20
-# Préfixe repris tel quel par le module portscan de Suffrey — le changer ici
+# Préfixe repris tel quel par le module portscan d'Oxydiane — le changer ici
 # oblige à l'ajuster là-bas (détection de la règle dans le status).
-nft_scan_log_prefix: "suffrey-scan-drop: "
+nft_scan_log_prefix: "oxydiane-scan-drop: "
 
 # --------------------------------------------------------------------------
 # Ports leurres (honeypot)
 # --------------------------------------------------------------------------
 # Ces ports n'ont AUCUN service légitime : toute connexion nouvelle y est loguée
 # (SANS rate-limit, contrairement au scan-drop -> chaque contact compte, même
-# isolé) puis droppée. Le scénario CrowdSec « suffrey/honeypot » bannit alors
-# l'IP au 1er contact. IMPORTANT : cette liste DOIT correspondre à
-# crowdsec_honeypot_ports côté Suffrey (le scénario filtre sur ces mêmes ports).
+# isolé) puis droppée. Le scénario CrowdSec « oxydiane/honeypot » bannit alors
+# l'IP au 1er contact. La règle teste le set @oxydiane_honeypot, rempli depuis
+# /etc/nftables.d/honeypot.nft. Ce fichier est posé ici au PREMIER déploiement
+# avec nft_honeypot_ports, puis géré par Oxydiane (« oxy honeypot ports »,
+# console) et jamais écrasé : la liste effective n'a qu'une source.
 nft_honeypot_enabled: true
 nft_honeypot_ports: [21, 23, 1433, 2323, 3389]
 
@@ -52,7 +54,7 @@ nft_honeypot_ports: [21, 23, 1433, 2323, 3389]
 # Egress : observation du trafic SORTANT (chaîne output, policy accept)
 # --------------------------------------------------------------------------
 # On ne bloque pas le sortant (policy accept) : on OBSERVE. Les logs kernel
-# « suffrey-egress-* » sont remontés par le module « sf audit » (groupe network).
+# « oxydiane-egress-* » sont remontés par le module « oxy audit » (groupe network).
 # Coeur : sortant vers un port « meme » de C2/reverse shell (jamais légitime).
 nft_egress_log: true
 nft_egress_suspect_ports: [1337, 4444, 5555, 6666, 6667, 9001, 12345, 31337]
@@ -64,3 +66,16 @@ nft_egress_drop: false
 # à activer en connaissant le profil réseau. Nécessite un redéploiement nft_init.
 nft_egress_web_log: false
 nft_egress_web_user: "www-data"
+
+# --------------------------------------------------------------------------
+# Porte d'administration (console web Oxydiane)
+# --------------------------------------------------------------------------
+# Pose deux sets VIDES (oxydiane_admin_v4 / oxydiane_admin_v6) et les règles qui
+# n'acceptent le port d'administration QUE depuis les IP qu'ils contiennent.
+# L'agent Oxydiane (« oxy web » en SSH, « /web » sur Telegram) y place UNE IP avec
+# une expiration : le noyau la retire seul à l'échéance, même si Oxydiane est
+# arrêté. Sans console Oxydiane, les sets restent vides : le port est droppé
+# comme n'importe quel port fermé (inoffensif). Ce port doit correspondre à
+# oxydiane_web_port côté Oxydiane.
+nft_admin_gate: true
+nft_admin_port: 8443

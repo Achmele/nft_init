@@ -8,6 +8,14 @@ set -euo pipefail
 _need_base
 _parse_ports_list "${1:-}"
 
+# Garde : le port d'administration Oxydiane filtre par IP réelle de l'opérateur ;
+# derrière Cloudflare il ne verrait que les IP de Cloudflare. Il reste hors cf-lock.
+_adm="$(_admin_port)"
+for p in "${PORTS[@]}"; do
+    [ -n "$_adm" ] && [ "$p" = "$_adm" ] \
+        && _die "$p est le port d'administration Oxydiane : il ne passe pas par Cloudflare (le sous-domaine d'admin doit rester en DNS seul)."
+done
+
 # 1) Charger / rafraîchir les plages d'IP Cloudflare (sinon on ne peut rien accepter).
 if ! /usr/local/bin/update-cloudflare-ips.sh; then
     [ -n "$(_elements_of cf_v4)" ] || _die "IP Cloudflare indisponibles (fetch KO, rien en cache) — abandon."

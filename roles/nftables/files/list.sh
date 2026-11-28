@@ -27,6 +27,8 @@ _view_default() {
     echo "  TCP : ${tcp:-(aucun)}"
     echo "  UDP : ${udp:-(aucun)}"
     echo "Ports Cloudflare-only (cf-lock.sh) : ${cf:-(aucun)}"
+    hp="$(_elements_of oxydiane_honeypot)"
+    echo "Ports leurres (Oxydiane, oxy honeypot) : ${hp:-(aucun : honeypot désarmé)}"
     echo "SSH : fixe dans la base (anti-lockout)"
     # Mode Docker : lecture UNE fois avec code retour (voir §2.5 doc) ; on ne
     # confond pas un échec de lecture transitoire (base en rechargement) avec inactif.
@@ -38,6 +40,24 @@ _view_default() {
         fi
     else
         echo "Mode Docker (dockered.sh) : état indéterminé (base en cours de rechargement ?)"
+    fi
+    _view_admin_gate
+}
+
+# Porte d'administration Oxydiane : fermée, ou ouverte pour quelle(s) IP et jusqu'à quand.
+_view_admin_gate() {
+    local port entries
+    port="$(_admin_port)"
+    if [ -z "$port" ]; then
+        echo "Porte d'administration Oxydiane : absente de la base (nft_admin_gate: false)"
+        return
+    fi
+    entries="$(_admin_gate_entries oxydiane_admin_v4; _admin_gate_entries oxydiane_admin_v6)"
+    if [ -z "$entries" ]; then
+        echo "Porte d'administration Oxydiane (port $port) : FERMÉE"
+    else
+        echo "Porte d'administration Oxydiane (port $port) : OUVERTE pour :"
+        printf '%s\n' "$entries" | sed 's/^/  /'
     fi
 }
 
@@ -65,7 +85,7 @@ _view_integrity() {
 # Audit de confiance : l'état RÉEL, toutes tables confondues
 # --------------------------------------------------------------------------
 _view_audit() {
-    local a_tcp a_udp cfp sshp dports dnat unknown kw fam name klass
+    local a_tcp a_udp cfp sshp dports dnat unknown kw fam name klass admp
     echo "================ AUDIT DE CONFIANCE — état RÉEL du pare-feu ================"
     echo "La vue par défaut ne montre QUE la table inet filter (nft_init). Or un paquet"
     echo "traverse TOUTES les tables (accept non final, drop final). Vue complète :"
@@ -111,7 +131,7 @@ _view_audit() {
     echo
 
     echo "--- 4. Joignabilité EFFECTIVE : ce qui ÉCOUTE vs ce que nft_init autorise ----"
-    a_tcp="$(_ports_of tcp)"; a_udp="$(_ports_of udp)"; cfp="$(_elements_of cf_ports)"
+    a_tcp="$(_ports_of tcp)"; a_udp="$(_ports_of udp)"; cfp="$(_elements_of cf_ports)"; admp="$(_admin_port)"
     sshp="$(nft list chain $NFT_TABLE input | grep -oE 'tcp dport [0-9]+ accept' | grep -oE '[0-9]+' | tr '\n' ' ' || true)"
     dports="$(nft list ruleset 2>/dev/null | grep -i dnat | grep -oE 'dport [0-9]+' | grep -oE '[0-9]+' | tr '\n' ' ' || true)"
     ss -Htulpn 2>/dev/null | while read -r proto _state _rq _sq local _peer _proc; do
@@ -125,6 +145,7 @@ _view_audit() {
             if _inlist "$port" "$a_tcp"; then cov="autorisé à tous (nft_init)"; fi
             if _inlist "$port" "$sshp"; then cov="SSH fixe (anti-lockout)"; fi
             if _inlist "$port" "$cfp";  then cov="Cloudflare-only (nft_init)"; fi
+            if [ -n "$admp" ] && [ "$port" = "$admp" ]; then cov="porte d'administration Oxydiane (une IP à la fois, à la demande, avec expiration)"; fi
         else
             if _inlist "$port" "$a_udp"; then cov="autorisé à tous (nft_init)"; fi
         fi

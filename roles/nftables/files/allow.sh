@@ -7,6 +7,12 @@ set -euo pipefail
 _need_base
 _parse_port_proto "${1:-}" "${2:-tcp}"
 
+# Garde : le port d'administration Oxydiane ne s'ouvre JAMAIS à tous. Il n'accepte
+# qu'une IP à la fois, à la demande et avec expiration (« oxy web » / « /web »).
+if [ "$PROTO" = tcp ] && [ "$PORT" = "$(_admin_port)" ]; then
+    _die "$PORT est le port d'administration Oxydiane : il ne s'ouvre qu'à une IP à la fois, à la demande (« oxy web »), jamais à tous via allow.sh."
+fi
+
 # Garde : ne pas ouvrir à tous un port protégé par Cloudflare (exposerait l'origine).
 if [ "$PROTO" = tcp ] && _in_set cf_ports "$PORT"; then
     _die "$PORT est en Cloudflare-only. Pour l'ouvrir à tous : cf-unlock.sh $PORT  d'abord."

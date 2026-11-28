@@ -2,6 +2,22 @@
 # Base nftables (deny in / allow out) + scripts de pilotage allow/deny/list.
 # NB : les tâches tournent en root (become au niveau du play).
 
+# Le port d'administration Oxydiane ne doit entrer en conflit ni avec SSH (fixe,
+# anti-lockout) ni avec un port leurre (son « drop » précéderait le log honeypot).
+- name: Vérifier le port de la porte d'administration Oxydiane
+  ansible.builtin.assert:
+    that:
+      - nft_admin_port | int >= 1
+      - nft_admin_port | int <= 65535
+      - nft_admin_port | int != ssh_port | int
+      - (nft_admin_port | int) not in (nft_honeypot_ports | map('int') | list)
+    fail_msg: >-
+      nft_admin_port={{ nft_admin_port }} invalide : doit être un port 1-65535,
+      différent de ssh_port ({{ ssh_port }}) et des ports leurres
+      ({{ nft_honeypot_ports | join(', ') }}).
+    quiet: true
+  when: nft_admin_gate | bool
+
 - name: Installer nftables et curl (curl requis pour le fetch des IP Cloudflare)
   ansible.builtin.apt:
     name:
@@ -65,6 +81,24 @@
       add rule inet filter forward oifname "docker*" accept
       add rule inet filter forward iifname "br-*" accept
       add rule inet filter forward oifname "br-*" accept
+      {% endif %}
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+
+# Ports leurres : doit exister AVANT la base (elle l'inclut) et n'est JAMAIS
+# écrasé ensuite (force:false) : Oxydiane le réécrit à chaque changement de la
+# liste (« oxy honeypot ports », console). nft_honeypot_ports = liste INITIALE.
+- name: Initialiser le fichier des ports leurres s'il n'existe pas
+  ansible.builtin.copy:
+    dest: /etc/nftables.d/honeypot.nft
+    content: |
+      #!/usr/sbin/nft -f
+      # Ports leurres — géré par Oxydiane (« oxy honeypot ports », console). NE PAS éditer.
+      flush set inet filter oxydiane_honeypot
+      {% if nft_honeypot_enabled and nft_honeypot_ports %}
+      add element inet filter oxydiane_honeypot { {{ nft_honeypot_ports | join(', ') }} }
       {% endif %}
     owner: root
     group: root
